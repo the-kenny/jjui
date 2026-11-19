@@ -200,6 +200,18 @@ func TestModel_NavigateDownStreamsUntilTargetIsLoaded(t *testing.T) {
 	assert.Equal(t, 1, model.cursor, "cursor should land on the target once it is streamed in")
 }
 
+func TestModel_GoToBottomFollowsStreamToTheEnd(t *testing.T) {
+	model := newStreamingModel(test.NewTestContext(test.NewTestCommandRunner(t)))
+
+	cmd := model.Update(intents.GoToBottom{})
+	assert.NotNil(t, cmd, "should keep loading while more rows are pending")
+	assert.Equal(t, 0, model.cursor)
+
+	model.Update(appendRowsBatchMsg{rows: rows[1:], hasMore: false})
+	assert.Equal(t, 1, model.cursor, "cursor should land on the last row once the stream ends")
+	assert.Nil(t, model.pendingSeek)
+}
+
 func TestModel_GoToTopAndBottom(t *testing.T) {
 	ctx := test.NewTestContext(test.NewTestCommandRunner(t))
 	model := New(ctx)
