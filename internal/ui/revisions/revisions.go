@@ -824,7 +824,8 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 		if targetCursor == -1 && reloadState.selectedRevision != "" {
 			if idx := m.selectRevisionExact(reloadState.selectedRevision); idx != -1 {
 				targetCursor = idx
-			} else if m.hasMore {
+			} else if m.hasMore && m.inRevset(reloadState.selectedRevision) {
+				// not loaded yet but still in the log (e.g. rebased far down); picked up by seekRow below
 				m.pendingSeek = m.seekRevisions([]string{reloadState.selectedRevision})
 			}
 		}
@@ -1766,6 +1767,13 @@ func (m *Model) selectOrSeek(revisions []string, allowStream bool) tea.Cmd {
 	}
 	cmd, _ := seek(false)
 	return cmd
+}
+
+// inRevset reports whether revision is part of the current log; a guard before
+// seeking so a vanished revision (abandoned, squashed) does not stream the whole log.
+func (m *Model) inRevset(revision string) bool {
+	output, err := m.context.RunCommandImmediate(jj.InRevset(m.context.CurrentRevset, revision))
+	return err == nil && len(strings.TrimSpace(string(output))) > 0
 }
 
 func (m *Model) seekRevisions(revisions []string) func(more bool) (tea.Cmd, bool) {

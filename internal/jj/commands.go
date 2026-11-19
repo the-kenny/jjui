@@ -588,6 +588,15 @@ func GetRevisionSummariesFromRevset(revset string) CommandArgs {
 	return []string{"log", "-r", revset, "--color", "never", "--no-graph", "--quiet", "--ignore-working-copy", "--template", template}
 }
 
+// InRevset prints the commit id of revision when it is part of revset, nothing otherwise.
+func InRevset(revset, revision string) CommandArgs {
+	expr := fmt.Sprintf("(%s)", revision)
+	if revset != "" {
+		expr = fmt.Sprintf("(%s) & (%s)", revset, revision)
+	}
+	return []string{"log", "-r", expr, "-n", "1", "--color", "never", "--no-graph", "--quiet", "--ignore-working-copy", "--template", "commit_id.shortest()"}
+}
+
 func ResolveRevisionID(revision string) CommandArgs {
 	const template = `change_id.shortest() ++ ";" ++ commit_id.shortest() ++ "\n"`
 	return []string{"log", "-r", revision, "-n", "1", "--color", "never", "--no-graph", "--quiet", "--ignore-working-copy", "--template", template}

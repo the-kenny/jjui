@@ -212,6 +212,35 @@ func TestModel_GoToBottomFollowsStreamToTheEnd(t *testing.T) {
 	assert.Nil(t, model.pendingSeek)
 }
 
+func TestModel_RefreshSeeksSelectedRevisionStillInRevset(t *testing.T) {
+	commandRunner := test.NewTestCommandRunner(t)
+	commandRunner.Expect(jj.InRevset("", "b")).SetOutput([]byte("9"))
+	defer commandRunner.Verify()
+
+	model := newStreamingModel(test.NewTestContext(commandRunner))
+	model.pendingReload = revisionReloadState{selectedRevision: "b"}
+
+	cmd := model.Update(appendRowsBatchMsg{rows: nil, hasMore: true})
+	assert.NotNil(t, cmd, "should keep loading while the selected revision is still in the log")
+	assert.Equal(t, 0, model.cursor)
+
+	model.Update(appendRowsBatchMsg{rows: rows[1:], hasMore: false})
+	assert.Equal(t, 1, model.cursor, "cursor should land on the selected revision once it is streamed in")
+}
+
+func TestModel_RefreshDoesNotSeekSelectedRevisionGoneFromRevset(t *testing.T) {
+	commandRunner := test.NewTestCommandRunner(t)
+	commandRunner.Expect(jj.InRevset("", "gone")).SetOutput([]byte(""))
+	defer commandRunner.Verify()
+
+	model := newStreamingModel(test.NewTestContext(commandRunner))
+	model.pendingReload = revisionReloadState{selectedRevision: "gone"}
+
+	model.Update(appendRowsBatchMsg{rows: nil, hasMore: true})
+	assert.Nil(t, model.pendingSeek, "a vanished revision must not stream the whole log")
+	assert.Equal(t, 0, model.cursor)
+}
+
 func TestModel_GoToTopAndBottom(t *testing.T) {
 	ctx := test.NewTestContext(test.NewTestCommandRunner(t))
 	model := New(ctx)
