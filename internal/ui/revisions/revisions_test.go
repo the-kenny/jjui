@@ -189,6 +189,17 @@ func TestModel_QuickSearchStreamsUntilMatchIsLoaded(t *testing.T) {
 	assert.Equal(t, 1, model.cursor, "fully loaded search wraps around to the only match")
 }
 
+func TestModel_NavigateDownStreamsUntilTargetIsLoaded(t *testing.T) {
+	model := newStreamingModel(test.NewTestContext(test.NewTestCommandRunner(t)))
+
+	cmd := model.Update(intents.Navigate{Delta: 1})
+	assert.NotNil(t, cmd, "should request more rows when the target is not loaded yet")
+	assert.Equal(t, 0, model.cursor)
+
+	model.Update(appendRowsBatchMsg{rows: rows[1:], hasMore: false})
+	assert.Equal(t, 1, model.cursor, "cursor should land on the target once it is streamed in")
+}
+
 func TestModel_GoToTopAndBottom(t *testing.T) {
 	ctx := test.NewTestContext(test.NewTestCommandRunner(t))
 	model := New(ctx)
